@@ -41,7 +41,7 @@ Fehlt ein Text in einer Sprache, meldet das schon TypeScript.
 
 ## Ablauf eines Downloads
 
-1. Der Link wird geprüft: nur `http` und `https`, ohne Zugangsdaten.
+1. Der Link wird geprüft: nur `http` und `https`, keine Leerzeichen, höchstens 4096 Zeichen.
 2. yt-dlp arbeitet in einem eigenen Unterordner `.yt-dpl-suite/<Kennung>` im Download-Ordner. Dort liegt auch das Teilstück für „Fortsetzen“.
 3. Der Fortschritt kommt über feste Markierungen in der Ausgabe und läuft nie rückwärts.
 4. Erst die fertige Datei wird verschoben. Ist der Name vergeben, bekommt sie eine Nummer.
