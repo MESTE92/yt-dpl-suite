@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Read};
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,7 +21,11 @@ use crate::sync::lock;
 const GRACEFUL_STOP_TIME: Duration = Duration::from_secs(2);
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(20);
 /// Eine einzelne Zeile darf höchstens so groß werden (Schutz vor vollem Speicher).
-const MAX_LINE_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_LINE_BYTES: u64 = 32 * 1024 * 1024;
+/// Obergrenze für die gesamte Ausgabe, die `run` einsammelt.
+const MAX_COLLECTED_BYTES: usize = 64 * 1024 * 1024;
+/// So viele Zeilen dürfen warten, danach muss das Programm langsamer machen.
+const MAX_WAITING_LINES: usize = 16;
 
 /// Beschreibt einen Programmstart. Argumente bleiben einzeln, es gibt nie eine Shell.
 #[derive(Debug, Clone, Default)]
@@ -36,6 +41,8 @@ pub struct ProcessRequest {
 pub enum OutputLine {
     Standard(String),
     Error(String),
+    /// Eine Zeile war größer als erlaubt, der Rest wird nicht gelesen.
+    TooLong,
 }
 
 /// Gesammelte Ausgabe eines beendeten Programms.
@@ -81,14 +88,27 @@ impl ProcessSupervisor {
     pub fn run(&self, request: &ProcessRequest, timeout: Duration) -> io::Result<ProcessOutput> {
         let process = self.start(request)?;
         let (mut standard_output, mut error_output) = (String::new(), String::new());
+        let mut is_too_large = false;
         let status = process.stream_lines(Some(timeout), |line| {
             let (target, text) = match line {
                 OutputLine::Standard(text) => (&mut standard_output, text),
                 OutputLine::Error(text) => (&mut error_output, text),
+                OutputLine::TooLong => {
+                    is_too_large = true;
+                    return ControlFlow::Break(());
+                }
             };
             target.push_str(&text);
             target.push('\n');
+            if standard_output.len() + error_output.len() > MAX_COLLECTED_BYTES {
+                is_too_large = true;
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
         })?;
+        if is_too_large {
+            return Err(io::Error::from(io::ErrorKind::FileTooLarge));
+        }
         Ok(ProcessOutput {
             is_success: status.success(),
             standard_output,
@@ -118,14 +138,15 @@ impl ProcessSupervisor {
 }
 
 impl RunningProcess {
-    /// Meldet jede Ausgabezeile und wartet auf das Ende. Nach `timeout` wird gestoppt.
+    /// Meldet jede Ausgabezeile und wartet auf das Ende.
+    /// Nach `timeout` oder bei `Break` wird das Programm gestoppt.
     pub fn stream_lines(
         &self,
         timeout: Option<Duration>,
-        mut on_line: impl FnMut(OutputLine),
+        mut on_line: impl FnMut(OutputLine) -> ControlFlow<()>,
     ) -> io::Result<ExitStatus> {
         let deadline = timeout.map(|duration| Instant::now() + duration);
-        let (line_sender, line_receiver) = mpsc::channel();
+        let (line_sender, line_receiver) = mpsc::sync_channel(MAX_WAITING_LINES);
         {
             let mut child = lock(&self.child);
             if let Some(pipe) = child.stdout().take() {
@@ -139,8 +160,17 @@ impl RunningProcess {
             let remaining = deadline.map_or(Duration::from_secs(3600), |deadline| {
                 deadline.saturating_duration_since(Instant::now())
             });
+            // Auch bei ununterbrochener Ausgabe gilt das Zeitlimit.
+            if remaining.is_zero() {
+                return Err(self.stop_after_timeout());
+            }
             match line_receiver.recv_timeout(remaining) {
-                Ok(line) => on_line(line),
+                Ok(line) => {
+                    if on_line(line).is_break() {
+                        self.stop();
+                        break;
+                    }
+                }
                 Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) if deadline.is_none() => {}
                 Err(RecvTimeoutError::Timeout) => return Err(self.stop_after_timeout()),
@@ -234,7 +264,7 @@ fn build_command(request: &ProcessRequest) -> CommandWrap {
 /// Liest eine Ausgabe in einem eigenen Thread und schickt jede Zeile weiter.
 fn forward_lines(
     pipe: impl Read + Send + 'static,
-    sender: Sender<OutputLine>,
+    sender: SyncSender<OutputLine>,
     wrap_line: fn(String) -> OutputLine,
 ) {
     thread::spawn(move || {
@@ -248,6 +278,10 @@ fn forward_lines(
                 .read_until(b'\n', &mut buffer)
             {
                 Ok(0) | Err(_) => break,
+                Ok(count) if count as u64 == MAX_LINE_BYTES && !buffer.ends_with(b"\n") => {
+                    let _ = sender.send(OutputLine::TooLong);
+                    break;
+                }
                 Ok(_) => {
                     let line = String::from_utf8_lossy(&buffer);
                     if sender.send(wrap_line(line.trim_end().to_owned())).is_err() {
@@ -321,6 +355,39 @@ mod tests {
     }
 
     #[test]
+    fn constant_output_cannot_bypass_the_timeout() {
+        let supervisor = ProcessSupervisor::default();
+        let process = supervisor.start(&shell_request("yes")).unwrap();
+        let started_at = Instant::now();
+        // Der langsame Leser sorgt dafür, dass immer schon eine Zeile wartet.
+        let result = process.stream_lines(Some(Duration::from_millis(200)), |_| {
+            thread::sleep(Duration::from_millis(5));
+            if started_at.elapsed() > Duration::from_secs(3) {
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert!(started_at.elapsed() < Duration::from_secs(3));
+    }
+
+    #[test]
+    fn endless_output_is_stopped_before_memory_runs_out() {
+        let supervisor = ProcessSupervisor::default();
+        for script in [
+            "yes 0123456789012345678901234567890123456789",
+            "cat /dev/zero",
+        ] {
+            let error = supervisor
+                .run(&shell_request(script), Duration::from_secs(60))
+                .map(|output| output.standard_output.len())
+                .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::FileTooLarge, "{script}");
+        }
+        assert_eq!(supervisor.running_count(), 0);
+    }
+
+    #[test]
     fn shut_down_stops_child_processes_too() {
         let supervisor = Arc::new(ProcessSupervisor::default());
         // Das Kind überhört die Stopp-Bitte absichtlich.
@@ -335,6 +402,7 @@ mod tests {
                 if let OutputLine::Standard(text) = line {
                     let _ = id_sender.send(text);
                 }
+                ControlFlow::Continue(())
             })
         });
         let child_id = id_receiver.recv_timeout(Duration::from_secs(5)).unwrap();

@@ -1,0 +1,86 @@
+/* Grundlagen. Alle Maße stehen in rem, weil die Schriftgröße einstellbar ist. */
+html {
+  font-size: 16px;
+  color-scheme: dark;
+}
+html[data-text-size="small"] {
+  font-size: 14px;
+}
+html[data-text-size="large"] {
+  font-size: 19px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  /* Durchsichtig, damit auf dem Mac die runden Fensterecken sichtbar sind. */
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  line-height: 1.4;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+h1:focus {
+  outline: none;
+}
+h2 {
+  margin-top: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+ul {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

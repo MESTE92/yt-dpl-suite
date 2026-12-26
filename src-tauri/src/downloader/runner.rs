@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -155,6 +156,8 @@ fn follow_process(
         let (text, is_error_output) = match &line {
             OutputLine::Standard(text) => (text, false),
             OutputLine::Error(text) => (text, true),
+            // yt-dlp schreibt hier nur kurze Zeilen, alles andere ist verdächtig.
+            OutputLine::TooLong => return ControlFlow::Break(()),
         };
         // yt-dlp meldet die Nachbearbeitung über die Fehlerausgabe.
         match StatusLine::parse(text) {
@@ -177,6 +180,7 @@ fn follow_process(
             }
             None => {}
         }
+        ControlFlow::Continue(())
     });
     result.is_success = status.is_ok_and(|status| status.success());
     result

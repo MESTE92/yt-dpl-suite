@@ -1,0 +1,73 @@
+/* Farben, Schatten, Schrift und Maße aus dem Design. */
+:root {
+  --surface-window: #1a1c21;
+  --surface-chrome: #15171b;
+  --surface-card: #23262d;
+  --surface-inset: #101216;
+  --border: #353942;
+  --text: #f3f3f5;
+  --text-muted: #a9adb8;
+  --danger: #ffb3aa;
+  --focus-ring: #ffe1dc;
+  --overlay: rgb(8 9 11 / 72%);
+
+  --coral: #ff6b5e;
+  --amber: #ffb14a;
+  --sky: #5ec8ff;
+  --lavender: #b9a2ff;
+  --rose: #f2777f;
+  --mint: #7fd6a0;
+  --pink: #ff8fc7;
+
+  --accent: var(--coral);
+  --accent-light: color-mix(in oklch, var(--accent), white 28%);
+  --on-accent: #1c0d0a;
+  --gradient-accent: linear-gradient(160deg, var(--accent-light), var(--accent));
+
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 -3px 0 rgb(0 0 0 / 18%);
+  --shadow-raised-small: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 -2px 0 rgb(0 0 0 / 18%);
+  --shadow-glow: 0 0.7rem 1.5rem -0.5rem var(--accent);
+  --shadow-inset: inset 0 2px 6px rgb(0 0 0 / 45%);
+  --shadow-card: 0 1rem 2rem -1rem rgb(0 0 0 / 60%);
+  --shadow-toast: 0 1rem 2rem -0.5rem rgb(0 0 0 / 70%);
+  --shadow-dialog: 0 2rem 4rem -1rem rgb(0 0 0 / 80%);
+
+  --font-ui: "Outfit", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --content-width: 46rem;
+  --sidebar-width: 15.5rem;
+
+  --duration-fast: 0.15s;
+  --duration-enter: 0.3s;
+  --duration-progress: 0.5s;
+}
+
+[data-accent="amber"] {
+  --accent: var(--amber);
+}
+[data-accent="sky"] {
+  --accent: var(--sky);
+}
+[data-accent="lavender"] {
+  --accent: var(--lavender);
+}
+[data-accent="rose"] {
+  --accent: var(--rose);
+}
+[data-accent="mint"] {
+  --accent: var(--mint);
+}
+[data-accent="pink"] {
+  --accent: var(--pink);
+}
+
+[data-contrast="high"] {
+  --surface-window: #000;
+  --surface-chrome: #000;
+  --surface-card: #0b0b0b;
+  --surface-inset: #000;
+  --border: #fff;
+  --text: #fff;
+  --text-muted: #fff;
+  --danger: #fff;
+}

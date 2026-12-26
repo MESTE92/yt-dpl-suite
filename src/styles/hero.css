@@ -1,0 +1,98 @@
+/* 3D-Objekt im Leerzustand, aus gestapelten Ebenen gebaut. */
+.hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 260px;
+  height: 210px;
+  perspective: 900px;
+  animation: pop 0.35s ease-out;
+}
+.hero__shadow {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 130px;
+  height: 22px;
+  margin-left: -65px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  filter: blur(12px);
+}
+.hero__floating {
+  transform-style: preserve-3d;
+  animation: float 6s ease-in-out infinite;
+}
+
+/* ---------- Play-Prisma ---------- */
+.hero__prism {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  transform: rotateX(-12deg) rotateY(-28deg);
+  transform-style: preserve-3d;
+  animation: turn-prism 11s linear infinite;
+}
+.hero__prism-layer {
+  position: absolute;
+  inset: 0;
+  background: var(--gradient-accent);
+  clip-path: path(
+    "M32 33 Q32 13 49.4 22.9 L132.6 70.1 Q150 80 132.6 89.9 L49.4 137.1 Q32 147 32 127 Z"
+  );
+}
+
+/* ---------- Schallplatte ---------- */
+.hero__record {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  transform: rotateX(58deg) rotateZ(-18deg);
+  transform-style: preserve-3d;
+  animation: wobble 9s ease-in-out infinite;
+}
+.hero__record > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.hero__record-shadow {
+  background: rgb(0 0 0 / 55%);
+  filter: blur(18px);
+  transform: translateZ(-46px) scale(0.95);
+}
+.hero__record-edge {
+  background: #08090b;
+}
+.hero__record-grooves {
+  background:
+    radial-gradient(
+      circle,
+      #0b0c0f 0 2.5%,
+      var(--accent) 3% 17%,
+      #0b0c0f 17.5% 19.5%,
+      transparent 20%
+    ),
+    repeating-radial-gradient(circle, #16171b 0 2px, #27292f 2px 3px);
+  animation: spin-back 9s linear infinite;
+}
+.hero__record-marker {
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  width: 3px;
+  height: 14px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--on-accent);
+}
+.hero__record-shine {
+  background: conic-gradient(
+    from 25deg,
+    transparent 0 7%,
+    rgb(255 255 255 / 26%) 13%,
+    transparent 19% 57%,
+    rgb(255 255 255 / 18%) 63%,
+    transparent 69%
+  );
+}
