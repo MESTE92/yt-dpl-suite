@@ -9,6 +9,7 @@
         "minWidth": 900,
         "minHeight": 512,
         "center": true,
+        "preventOverflow": true,
         "decorations": false,
         "transparent": true,
         "dragDropEnabled": false,

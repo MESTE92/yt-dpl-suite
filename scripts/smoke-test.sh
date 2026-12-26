@@ -29,6 +29,11 @@ case "$RUNNER_OS" in
     data="$HOME/.local/share/$identifier"
     Xvfb :99 -screen 0 1400x900x24 &
     export DISPLAY=:99
+    # Ohne Bildschirm bricht GTK sofort ab, deshalb erst auf ihn warten.
+    for _ in $(seq 50); do
+      [ -S /tmp/.X11-unix/X99 ] && break
+      sleep 0.2
+    done
     ;;
   macOS) data="$HOME/Library/Application Support/$identifier" ;;
   Windows)
