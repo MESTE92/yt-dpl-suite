@@ -52,12 +52,13 @@ yt-dpl-suite is a desktop app for [yt-dlp](https://github.com/yt-dlp/yt-dlp). It
 
 ## Installation
 
-Ready-made installers are built by the [“Installer” workflow](https://github.com/MESTE92/yt-dpl-suite/actions/workflows/installers.yml). Open the latest successful run and download the file for your system under “Artifacts”. You need to be signed in to GitHub for this.
+Get the file for your system from the [latest release](https://github.com/MESTE92/yt-dpl-suite/releases/latest):
 
 | System | File |
 |---|---|
 | Windows 10 and 11 (x64) | `-setup.exe` |
-| macOS 12 or later, Apple Silicon or Intel | `.dmg` |
+| macOS 12 or later, Apple Silicon | `_aarch64.dmg` |
+| macOS 12 or later, Intel | `_x64.dmg` |
 | Linux (x64) | `.AppImage` or `.deb` |
 
 The installers are not yet signed with a paid certificate, so your system will ask for confirmation the first time:

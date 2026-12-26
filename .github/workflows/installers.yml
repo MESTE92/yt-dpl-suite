@@ -1,6 +1,6 @@
 name: Installer
 
-# Baut nur Dateien zum Herunterladen, veröffentlicht aber kein Release.
+# Baut die Installer als Artifacts. Das Release dazu wird von Hand angelegt.
 on:
   workflow_dispatch:
   push:
