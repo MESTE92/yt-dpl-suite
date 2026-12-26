@@ -5,7 +5,6 @@ import { completedEntry, queueEntry, toolStatus } from "../support/demoData";
 import { openApp } from "../support/openApp";
 
 const THUMBNAIL_URL = "https://bilder.example/vorschau.svg";
-const TITLE = "Nordlichter über Tromsø – eine Nacht in Zeitraffer";
 
 /** Selbst gezeichnetes Vorschaubild, damit keine fremden Rechte berührt sind. */
 const THUMBNAIL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
@@ -20,59 +19,126 @@ const THUMBNAIL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"
   <path d="M0 150L50 105L85 135L140 90L195 140L240 110L320 150V180H0Z" fill="#0a0f1c"/>
 </svg>`;
 
-const library = {
-  queue: [
-    queueEntry({ id: "a", title: "Meeresrauschen bei Nacht.mp4", percent: 63 }),
-    queueEntry({
-      id: "b",
-      title: "Synthwave für lange Fahrten.mp3",
-      format: { mode: "audio", preset: "mp3" },
-      percent: 28,
-    }),
-    queueEntry({ id: "c", title: "Hüttenabend im Schnee.mp4", status: "waiting", percent: 0 }),
-    queueEntry({
-      id: "d",
-      title: "Stadtspaziergang im Regen.mp4",
-      status: "failed",
-      percent: 37,
-      failure: "connectionLost",
-    }),
-  ],
-  completed: [
-    completedEntry({
-      id: "e",
-      title: "Waldmorgen in Zeitlupe.mp4",
-      format: { mode: "video", preset: "best" },
-      sizeBytes: 1_420_000_000,
-    }),
-    completedEntry({ id: "f", title: "Klavierskizzen.mp3", sizeBytes: 86_000_000 }),
-    completedEntry({
-      id: "g",
-      title: "Geschichten am Lagerfeuer.opus",
-      format: { mode: "audio", preset: "opus" },
-      sizeBytes: 41_300_000,
-    }),
-  ],
+type PhotoName =
+  "preview" | "audioOnly" | "queue" | "completed" | "settings" | "highContrast" | "setup";
+
+interface PhotoTexts {
+  videoLink: string;
+  videoTitle: string;
+  channel: string;
+  queue: [string, string, string, string];
+  completed: [string, string, string];
+  files: Record<PhotoName, string>;
+}
+
+/** Erfundene Titel und Bildnamen je Sprache der README. */
+const PHOTO_TEXTS: Record<Settings["language"], PhotoTexts> = {
+  de: {
+    videoLink: "https://video.example/watch?v=nordlichter",
+    videoTitle: "Nordlichter über Tromsø – eine Nacht in Zeitraffer",
+    channel: "Polarlicht-Tagebuch",
+    queue: [
+      "Meeresrauschen bei Nacht.mp4",
+      "Synthwave für lange Fahrten.mp3",
+      "Hüttenabend im Schnee.mp4",
+      "Stadtspaziergang im Regen.mp4",
+    ],
+    completed: [
+      "Waldmorgen in Zeitlupe.mp4",
+      "Klavierskizzen.mp3",
+      "Geschichten am Lagerfeuer.opus",
+    ],
+    files: {
+      preview: "vorschau",
+      audioOnly: "nur-audio",
+      queue: "warteschlange",
+      completed: "abgeschlossen",
+      settings: "einstellungen",
+      highContrast: "hoher-kontrast",
+      setup: "einrichtung",
+    },
+  },
+  en: {
+    videoLink: "https://video.example/watch?v=northern-lights",
+    videoTitle: "Northern Lights over Tromsø – a Night in Time-Lapse",
+    channel: "Aurora Diary",
+    queue: [
+      "Ocean Waves at Night.mp4",
+      "Synthwave for Long Drives.mp3",
+      "Snowy Cabin Evening.mp4",
+      "City Walk in the Rain.mp4",
+    ],
+    completed: ["Forest Morning in Slow Motion.mp4", "Piano Sketches.mp3", "Campfire Stories.opus"],
+    files: {
+      preview: "en/preview",
+      audioOnly: "en/audio-only",
+      queue: "en/queue",
+      completed: "en/completed",
+      settings: "en/settings",
+      highContrast: "en/high-contrast",
+      setup: "en/setup",
+    },
+  },
 };
 
-/** Öffnet die deutsche App ohne Bewegung, damit jedes Bild gleich aussieht. */
+/** Baut Warteschlange und fertige Downloads mit Titeln in der gewählten Sprache. */
+function createLibrary({ queue, completed }: PhotoTexts) {
+  return {
+    queue: [
+      queueEntry({ id: "a", title: queue[0], percent: 63 }),
+      queueEntry({
+        id: "b",
+        title: queue[1],
+        format: { mode: "audio", preset: "mp3" },
+        percent: 28,
+      }),
+      queueEntry({ id: "c", title: queue[2], status: "waiting", percent: 0 }),
+      queueEntry({
+        id: "d",
+        title: queue[3],
+        status: "failed",
+        percent: 37,
+        failure: "connectionLost",
+      }),
+    ],
+    completed: [
+      completedEntry({
+        id: "e",
+        title: completed[0],
+        format: { mode: "video", preset: "best" },
+        sizeBytes: 1_420_000_000,
+      }),
+      completedEntry({ id: "f", title: completed[1], sizeBytes: 86_000_000 }),
+      completedEntry({
+        id: "g",
+        title: completed[2],
+        format: { mode: "audio", preset: "opus" },
+        sizeBytes: 41_300_000,
+      }),
+    ],
+  };
+}
+
+/** Öffnet die App ohne Bewegung, damit jedes Bild gleich aussieht. */
 async function openForPhoto(
   page: Page,
+  language: Settings["language"],
   settings: Partial<Settings> = {},
   options: DemoOptions = {},
 ) {
+  const texts = PHOTO_TEXTS[language];
   await page.route(THUMBNAIL_URL, (route) =>
     route.fulfill({ contentType: "image/svg+xml", body: THUMBNAIL }),
   );
   await openApp(page, {
-    library,
-    settings: { language: "de", reducedMotion: true, ...settings },
+    library: createLibrary(texts),
+    settings: { language, reducedMotion: true, ...settings },
     videoInfo: {
-      title: TITLE,
-      channel: "Polarlicht-Tagebuch",
+      title: texts.videoTitle,
+      channel: texts.channel,
       durationSeconds: 754,
       thumbnailUrl: THUMBNAIL_URL,
-      suggestedFileName: TITLE,
+      suggestedFileName: texts.videoTitle,
     },
     ...options,
   });
@@ -85,50 +151,56 @@ async function takePhoto(page: Page, name: string) {
   await page.screenshot({ path: `docs/images/${name}.png`, omitBackground: true });
 }
 
-test("Vorschau", async ({ page }) => {
-  await openForPhoto(page);
-  await page.locator("#video-link").fill("https://video.example/watch?v=nordlichter");
-  await page.keyboard.press("Enter");
-  const thumbnail = page.locator(".preview img");
-  await thumbnail.evaluate((image: HTMLImageElement) => image.decode());
-  await takePhoto(page, "vorschau");
-});
+for (const language of ["de", "en"] as const) {
+  const { files, videoLink } = PHOTO_TEXTS[language];
 
-test("Leerzustand mit Schallplatte", async ({ page }) => {
-  await openForPhoto(page, { downloadMode: "audio", accentColor: "sky" });
-  await takePhoto(page, "nur-audio");
-});
+  test.describe(language, () => {
+    test("Vorschau", async ({ page }) => {
+      await openForPhoto(page, language);
+      await page.locator("#video-link").fill(videoLink);
+      await page.keyboard.press("Enter");
+      const thumbnail = page.locator(".preview img");
+      await thumbnail.evaluate((image: HTMLImageElement) => image.decode());
+      await takePhoto(page, files.preview);
+    });
 
-test("Warteschlange", async ({ page }) => {
-  await openForPhoto(page);
-  await page.locator(".nav-item").nth(1).click();
-  await takePhoto(page, "warteschlange");
-});
+    test("Leerzustand mit Schallplatte", async ({ page }) => {
+      await openForPhoto(page, language, { downloadMode: "audio", accentColor: "sky" });
+      await takePhoto(page, files.audioOnly);
+    });
 
-test("Abgeschlossen", async ({ page }) => {
-  await openForPhoto(page, { accentColor: "lavender" });
-  await page.locator(".nav-item").nth(2).click();
-  await takePhoto(page, "abgeschlossen");
-});
+    test("Warteschlange", async ({ page }) => {
+      await openForPhoto(page, language);
+      await page.locator(".nav-item").nth(1).click();
+      await takePhoto(page, files.queue);
+    });
 
-test("Einstellungen", async ({ page }) => {
-  await openForPhoto(page, { accentColor: "mint" });
-  await page.locator(".nav-item").nth(3).click();
-  await takePhoto(page, "einstellungen");
-});
+    test("Abgeschlossen", async ({ page }) => {
+      await openForPhoto(page, language, { accentColor: "lavender" });
+      await page.locator(".nav-item").nth(2).click();
+      await takePhoto(page, files.completed);
+    });
 
-test("Hoher Kontrast", async ({ page }) => {
-  await openForPhoto(page, { highContrast: true, accentColor: "amber" });
-  await page.locator(".nav-item").nth(1).click();
-  await takePhoto(page, "hoher-kontrast");
-});
+    test("Einstellungen", async ({ page }) => {
+      await openForPhoto(page, language, { accentColor: "mint" });
+      await page.locator(".nav-item").nth(3).click();
+      await takePhoto(page, files.settings);
+    });
 
-test("Einrichtung", async ({ page }) => {
-  const tools = [
-    toolStatus("ytDlp"),
-    toolStatus("ffmpeg", { phase: "downloading", percent: 64 }),
-    toolStatus("deno", { phase: "downloading", percent: 38 }),
-  ];
-  await openForPhoto(page, {}, { tools });
-  await takePhoto(page, "einrichtung");
-});
+    test("Hoher Kontrast", async ({ page }) => {
+      await openForPhoto(page, language, { highContrast: true, accentColor: "amber" });
+      await page.locator(".nav-item").nth(1).click();
+      await takePhoto(page, files.highContrast);
+    });
+
+    test("Einrichtung", async ({ page }) => {
+      const tools = [
+        toolStatus("ytDlp"),
+        toolStatus("ffmpeg", { phase: "downloading", percent: 64 }),
+        toolStatus("deno", { phase: "downloading", percent: 38 }),
+      ];
+      await openForPhoto(page, language, {}, { tools });
+      await takePhoto(page, files.setup);
+    });
+  });
+}

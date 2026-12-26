@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "Einsteigerfreundliche Desktop-App für yt-dlp (Windows, macOS, Linux)",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",

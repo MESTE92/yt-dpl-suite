@@ -1,5 +1,7 @@
 <div align="center">
 
+**Deutsch** · [English](README.en.md)
+
 <img src="docs/images/app-icon.svg" width="112" alt="Logo: Schallplatte mit korallfarbener Mitte">
 
 # yt-dpl-suite
@@ -12,6 +14,7 @@ Link einfügen, Vorschau ansehen, Qualität wählen, fertig.
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-5ec8ff?logo=tauri&logoColor=white&labelColor=23262d)
 ![React 19](https://img.shields.io/badge/React-19-7fd6a0?logo=react&logoColor=white&labelColor=23262d)
 ![Rust](https://img.shields.io/badge/Rust-2024-ff6b5e?logo=rust&logoColor=white&labelColor=23262d)
+[![Lizenz: AGPL 3.0](https://img.shields.io/badge/Lizenz-AGPL%203.0-b9a2ff?labelColor=23262d)](LICENSE)
 
 <img src="docs/images/vorschau.png" width="820" alt="Download-Seite mit Vorschau eines Videos, Dateiname und Qualitätsauswahl">
 
@@ -49,7 +52,7 @@ yt-dpl-suite ist eine Desktop-App für [yt-dlp](https://github.com/yt-dlp/yt-dlp
 
 ## Installieren
 
-Fertige Installer baut der Ablauf [„Installer“](https://github.com/MESTE92/yt-dpl-suite/actions/workflows/installers.yml). Öffne dort den neuesten Durchlauf und lade unter „Artifacts“ die Datei für dein System. Dafür musst du bei GitHub angemeldet sein.
+Fertige Installer baut der Ablauf [„Installer“](https://github.com/MESTE92/yt-dpl-suite/actions/workflows/installers.yml). Öffne dort den neuesten erfolgreichen Durchlauf und lade unter „Artifacts“ die Datei für dein System. Dafür musst du bei GitHub angemeldet sein.
 
 | System | Datei |
 |---|---|
@@ -89,6 +92,12 @@ npm run tauri build    # Installer für das eigene System bauen
 | `npm run screenshots` | erzeugt die Bilder dieser Seite neu |
 
 Wie die Teile zusammenspielen, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
+
+## Lizenz
+
+Copyright © 2026 MESTE92. yt-dpl-suite steht unter der [GNU Affero General Public License 3.0](LICENSE) (nur Version 3).
+
+Du darfst die App frei nutzen, verändern und weitergeben. Gibst du sie weiter, auch verändert, muss der vollständige Quellcode unter derselben Lizenz verfügbar sein. Das gilt auch, wenn du eine veränderte Fassung über ein Netzwerk anbietest. Es gibt keine Gewährleistung.
 
 ## Rechtliches
 
