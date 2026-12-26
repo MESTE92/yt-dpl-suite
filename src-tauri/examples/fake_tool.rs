@@ -26,6 +26,9 @@ fn main() {
     if has("--sleep") {
         return sleep(Duration::from_secs(60));
     }
+    if arguments.first().is_some_and(|first| first == "--behave") {
+        return behave(&arguments[1], arguments.get(2));
+    }
     let link = arguments.last().cloned().unwrap_or_default();
     // Nur die Kopie im Ordner „system“ ist unvollständig, die eigene der App nicht.
     let is_system_copy = program_path
@@ -49,6 +52,42 @@ fn main() {
     download(&link, &extension_from(&arguments));
 }
 
+/// Verhalten für die Prozess-Tests, auf jedem System gleich.
+fn behave(behavior: &str, text: Option<&String>) {
+    match behavior {
+        "both-outputs" => {
+            println!("hallo");
+            eprintln!("fehler");
+            exit(3);
+        }
+        "repeat-text" => println!("{}", text.expect("Text")),
+        "endless-lines" => loop {
+            println!("0123456789012345678901234567890123456789");
+        },
+        "endless-line" => loop {
+            print!("0123456789012345678901234567890123456789");
+        },
+        "with-child" => {
+            println!("{}", spawn_sleeping_child());
+            sleep(Duration::from_secs(60));
+        }
+        _ => panic!("Unbekanntes Verhalten: {behavior}"),
+    }
+}
+
+/// Startet ein Kind, das nur schläft, und liefert seine Nummer.
+#[allow(
+    clippy::zombie_processes,
+    reason = "die Tests prüfen genau dieses Kind"
+)]
+fn spawn_sleeping_child() -> u32 {
+    Command::new(env::current_exe().expect("eigener Pfad"))
+        .arg("--sleep")
+        .spawn()
+        .expect("Kindprozess")
+        .id()
+}
+
 /// Meldet die Version aus einer Datei daneben oder einen festen Standard.
 fn print_version(program_path: &Path, role: &str) {
     let version = fs::read_to_string(program_path.with_file_name(format!("{role}.version"))).ok();
@@ -70,14 +109,9 @@ fn extension_from(arguments: &[String]) -> String {
 }
 
 /// Lädt zum Schein 100 Bytes und setzt bei einer vorhandenen Teildatei fort.
-#[allow(clippy::zombie_processes, reason = "der Test prüft genau dieses Kind")]
 fn download(link: &str, extension: &str) {
     if link.contains("with-child") {
-        let child = Command::new(env::current_exe().expect("eigener Pfad"))
-            .arg("--sleep")
-            .spawn()
-            .expect("Kindprozess");
-        fs::write("child.pid", child.id().to_string()).expect("Kindnummer");
+        fs::write("child.pid", spawn_sleeping_child().to_string()).expect("Kindnummer");
     }
     let step_time = Duration::from_millis(if link.contains("slow") { 100 } else { 1 });
     let mut part_file = OpenOptions::new()

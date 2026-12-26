@@ -1,7 +1,7 @@
 use super::*;
 use crate::downloader::format::{AudioPreset, VideoPreset};
 use crate::test_support::{
-    RecordingSink, TestServer, install_fake_tool, publish_yt_dlp, wait_until,
+    RecordingSink, TestServer, install_fake_tool, is_process_alive, publish_yt_dlp, wait_until,
 };
 use crate::tools::installation::ToolInstallation;
 use crate::tools::locate::ToolLocator;
@@ -384,7 +384,6 @@ fn restart_keeps_lists_and_pauses_open_downloads() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn closing_the_app_leaves_no_process_behind() {
     let app = TestApp::start();
@@ -394,18 +393,10 @@ fn closing_the_app_leaves_no_process_behind() {
         fs::read_to_string(&child_file).is_ok_and(|content| !content.is_empty())
     });
     let child_id = fs::read_to_string(&child_file).unwrap();
-    let is_alive = || {
-        std::process::Command::new("/bin/kill")
-            .args(["-0", &child_id])
-            .stderr(std::process::Stdio::null())
-            .status()
-            .unwrap()
-            .success()
-    };
-    assert!(is_alive());
+    assert!(is_process_alive(&child_id));
     app.manager.shut_down();
     app.supervisor.shut_down();
-    wait_until("Ende des Kindprozesses", || !is_alive());
+    wait_until("Ende des Kindprozesses", || !is_process_alive(&child_id));
     assert_eq!(app.supervisor.running_count(), 0);
 }
 

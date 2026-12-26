@@ -6,6 +6,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Cursor, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -147,6 +148,20 @@ pub fn install_fake_tool(folder: &Path, program: &str) {
 /// Lässt das Ersatzprogramm eine andere Version melden.
 pub fn set_fake_version(folder: &Path, program: &str, version: &str) {
     fs::write(folder.join(format!("{program}.version")), version).unwrap();
+}
+
+/// Fragt das Betriebssystem, ob ein Prozess noch läuft.
+pub fn is_process_alive(process_id: &str) -> bool {
+    let output = if cfg!(windows) {
+        Command::new("tasklist")
+            .args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {process_id}")])
+            .output()
+    } else {
+        Command::new("ps")
+            .args(["-o", "pid=", "-p", process_id])
+            .output()
+    };
+    String::from_utf8_lossy(&output.unwrap().stdout).contains(process_id)
 }
 
 /// Wartet, bis eine Bedingung erfüllt ist, höchstens zwanzig Sekunden.

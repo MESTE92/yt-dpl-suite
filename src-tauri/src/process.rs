@@ -293,26 +293,40 @@ fn forward_lines(
     });
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::{fake_tool_path, is_process_alive, wait_until};
 
-    /// Baut einen Start über `sh`, nur für die Tests.
-    fn shell_request(script: &str) -> ProcessRequest {
+    /// Startet das Ersatzprogramm mit einem festgelegten Verhalten.
+    fn fake_request(arguments: &[&str]) -> ProcessRequest {
         ProcessRequest {
-            program: "/bin/sh".into(),
-            arguments: vec!["-c".into(), script.into()],
+            program: fake_tool_path(),
+            arguments: arguments.iter().map(Into::into).collect(),
             ..Default::default()
         }
     }
 
-    /// Prüft über `kill -0`, ob ein Prozess noch lebt.
-    fn is_alive(process_id: &str) -> bool {
-        std::process::Command::new("/bin/kill")
-            .args(["-0", process_id])
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+    /// Startet ein Programm mit Kind und beendet danach alles auf einmal.
+    fn expect_no_survivors(request: &ProcessRequest) {
+        let supervisor = Arc::new(ProcessSupervisor::default());
+        let process = supervisor.start(request).unwrap();
+        let (id_sender, id_receiver) = mpsc::channel();
+        let reader = thread::spawn(move || {
+            process.stream_lines(None, |line| {
+                if let OutputLine::Standard(text) = line {
+                    let _ = id_sender.send(text.trim().to_owned());
+                }
+                ControlFlow::Continue(())
+            })
+        });
+        let child_id = id_receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(is_process_alive(&child_id));
+
+        supervisor.shut_down();
+        reader.join().unwrap().ok();
+        wait_until("Ende des Kindprozesses", || !is_process_alive(&child_id));
+        assert_eq!(supervisor.running_count(), 0);
     }
 
     #[test]
@@ -320,26 +334,23 @@ mod tests {
         let supervisor = ProcessSupervisor::default();
         let output = supervisor
             .run(
-                &shell_request("echo hallo; echo fehler >&2; exit 3"),
+                &fake_request(&["--behave", "both-outputs"]),
                 Duration::from_secs(10),
             )
             .unwrap();
         assert!(!output.is_success);
-        assert_eq!(output.standard_output, "hallo\n");
-        assert_eq!(output.error_output, "fehler\n");
+        assert_eq!(output.standard_output.trim_end(), "hallo");
+        assert_eq!(output.error_output.trim_end(), "fehler");
         assert_eq!(supervisor.running_count(), 0);
     }
 
     #[test]
     fn arguments_are_never_interpreted_by_a_shell() {
         let supervisor = ProcessSupervisor::default();
-        let request = ProcessRequest {
-            program: "/bin/echo".into(),
-            arguments: vec!["$(whoami); `id` && rm".into()],
-            ..Default::default()
-        };
+        let text = r#"$(whoami); `id` && rm | "x" %PATH% ^& 'y'"#;
+        let request = fake_request(&["--behave", "repeat-text", text]);
         let output = supervisor.run(&request, Duration::from_secs(10)).unwrap();
-        assert_eq!(output.standard_output, "$(whoami); `id` && rm\n");
+        assert_eq!(output.standard_output.trim_end(), text);
     }
 
     #[test]
@@ -347,7 +358,7 @@ mod tests {
         let supervisor = ProcessSupervisor::default();
         let started_at = Instant::now();
         let error = supervisor
-            .run(&shell_request("sleep 30"), Duration::from_millis(200))
+            .run(&fake_request(&["--sleep"]), Duration::from_millis(200))
             .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
         assert!(started_at.elapsed() < Duration::from_secs(5));
@@ -357,7 +368,9 @@ mod tests {
     #[test]
     fn constant_output_cannot_bypass_the_timeout() {
         let supervisor = ProcessSupervisor::default();
-        let process = supervisor.start(&shell_request("yes")).unwrap();
+        let process = supervisor
+            .start(&fake_request(&["--behave", "endless-lines"]))
+            .unwrap();
         let started_at = Instant::now();
         // Der langsame Leser sorgt dafür, dass immer schon eine Zeile wartet.
         let result = process.stream_lines(Some(Duration::from_millis(200)), |_| {
@@ -374,51 +387,40 @@ mod tests {
     #[test]
     fn endless_output_is_stopped_before_memory_runs_out() {
         let supervisor = ProcessSupervisor::default();
-        for script in [
-            "yes 0123456789012345678901234567890123456789",
-            "cat /dev/zero",
-        ] {
+        for behavior in ["endless-lines", "endless-line"] {
             let error = supervisor
-                .run(&shell_request(script), Duration::from_secs(60))
+                .run(
+                    &fake_request(&["--behave", behavior]),
+                    Duration::from_secs(60),
+                )
                 .map(|output| output.standard_output.len())
                 .unwrap_err();
-            assert_eq!(error.kind(), io::ErrorKind::FileTooLarge, "{script}");
+            assert_eq!(error.kind(), io::ErrorKind::FileTooLarge, "{behavior}");
         }
         assert_eq!(supervisor.running_count(), 0);
     }
 
     #[test]
     fn shut_down_stops_child_processes_too() {
-        let supervisor = Arc::new(ProcessSupervisor::default());
-        // Das Kind überhört die Stopp-Bitte absichtlich.
-        let process = supervisor
-            .start(&shell_request(
-                "(trap '' TERM; while :; do sleep 0.1; done) & echo $!; wait",
-            ))
-            .unwrap();
-        let (id_sender, id_receiver) = mpsc::channel();
-        let reader = thread::spawn(move || {
-            process.stream_lines(None, |line| {
-                if let OutputLine::Standard(text) = line {
-                    let _ = id_sender.send(text);
-                }
-                ControlFlow::Continue(())
-            })
-        });
-        let child_id = id_receiver.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert!(is_alive(&child_id));
+        expect_no_survivors(&fake_request(&["--behave", "with-child"]));
+    }
 
-        supervisor.shut_down();
-        reader.join().unwrap().ok();
-        thread::sleep(Duration::from_millis(200));
-        assert!(!is_alive(&child_id), "Kindprozess läuft noch");
-        assert_eq!(supervisor.running_count(), 0);
+    /// Unter Windows gibt es keine Stopp-Bitte, dort endet alles sofort.
+    #[cfg(unix)]
+    #[test]
+    fn children_that_ignore_the_stop_request_are_killed() {
+        let script = "(trap '' TERM; while :; do sleep 0.1; done) & echo $!; wait";
+        expect_no_survivors(&ProcessRequest {
+            program: "/bin/sh".into(),
+            arguments: vec!["-c".into(), script.into()],
+            ..Default::default()
+        });
     }
 
     #[test]
     fn nothing_can_start_after_shut_down() {
         let supervisor = ProcessSupervisor::default();
         supervisor.shut_down();
-        assert!(supervisor.start(&shell_request("true")).is_err());
+        assert!(supervisor.start(&fake_request(&["--version"])).is_err());
     }
 }
