@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-completed"
+description = "Enables the remove_completed command without any pre-configured scope."
+commands.allow = ["remove_completed"]
+
+[[permission]]
+identifier = "deny-remove-completed"
+description = "Denies the remove_completed command without any pre-configured scope."
+commands.deny = ["remove_completed"]

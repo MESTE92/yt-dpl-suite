@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reveal-completed"
+description = "Enables the reveal_completed command without any pre-configured scope."
+commands.allow = ["reveal_completed"]
+
+[[permission]]
+identifier = "deny-reveal-completed"
+description = "Denies the reveal_completed command without any pre-configured scope."
+commands.deny = ["reveal_completed"]

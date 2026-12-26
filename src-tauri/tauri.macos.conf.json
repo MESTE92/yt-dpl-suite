@@ -1,0 +1,20 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "yt-dpl-suite",
+        "width": 1216,
+        "height": 768,
+        "minWidth": 900,
+        "minHeight": 512,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "dragDropEnabled": false,
+        "theme": "Dark"
+      }
+    ]
+  },
+  "bundle": { "targets": ["app", "dmg"] }
+}

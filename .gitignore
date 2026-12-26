@@ -1,0 +1,23 @@
+# Abhängigkeiten und Build-Ergebnisse
+node_modules/
+dist/
+coverage/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Lokales
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.claude/
+test-results/
+playwright-report/
+
+# Interne Übergabe-Unterlagen (nicht für die Veröffentlichung)
+/START.md
+/BAUPLAN.md
+/design/
