@@ -19,9 +19,17 @@ export default defineConfig({
       use: { ...devices["Desktop Safari"], viewport: { width: 1100, height: 760 } },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:1420",
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: "npm run dev",
+      url: "http://localhost:1420",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Das fertige Paket, so wie es später in der App steckt.
+      command: "npm run build && npm run preview -- --port 1421 --strictPort",
+      url: "http://localhost:1421",
+      reuseExistingServer: false,
+    },
+  ],
 });
