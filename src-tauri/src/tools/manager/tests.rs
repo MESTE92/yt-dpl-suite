@@ -1,11 +1,10 @@
 use super::*;
 use crate::process::ProcessSupervisor;
 use crate::test_support::{
-    RecordingSink, TestServer, fake_tool_path, install_fake_tool, set_fake_version, wait_until,
-    zip_with,
+    RecordingSink, TestServer, fake_tool_path, install_fake_tool, publish_yt_dlp, set_fake_version,
+    sha256_of, wait_until, zip_with,
 };
 use crate::tools::platform::{Architecture, OperatingSystem};
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 /// Baut einen kompletten Rechner nach: App-Ordner, Systemordner und Download-Server.
@@ -68,32 +67,7 @@ impl Workbench {
     }
 
     fn publish_yt_dlp(&self, version: &str, wrong_checksum: Option<&str>) {
-        let program = if cfg!(target_os = "macos") {
-            let content = std::fs::read(fake_tool_path()).unwrap();
-            zip_with(&[("yt-dlp_macos", &content), ("_internal/lib.txt", b"x")])
-        } else {
-            std::fs::read(fake_tool_path()).unwrap()
-        };
-        let checksum = wrong_checksum.map_or_else(|| sha256_of(&program), str::to_owned);
-        let file_name = match Platform::current().system {
-            OperatingSystem::Windows => "yt-dlp.exe",
-            OperatingSystem::MacOs => "yt-dlp_macos.zip",
-            OperatingSystem::Linux => match Platform::current().architecture {
-                Architecture::X64 => "yt-dlp_linux",
-                Architecture::Arm64 => "yt-dlp_linux_aarch64",
-            },
-        };
-        let folder = format!("/yt-dlp/yt-dlp/releases/download/{version}");
-        self.server.add_redirect(
-            "/yt-dlp/yt-dlp/releases/latest",
-            &format!("https://github.com/yt-dlp/yt-dlp/releases/tag/{version}"),
-        );
-        self.server.add_file(
-            &format!("{folder}/SHA2-256SUMS"),
-            format!("{checksum}  {file_name}\n").into_bytes(),
-        );
-        self.server
-            .add_file(&format!("{folder}/{file_name}"), program);
+        publish_yt_dlp(&self.server, version, wrong_checksum);
     }
 
     fn publish_deno(&self, edition: &str) {
@@ -164,13 +138,6 @@ impl Workbench {
         self.server
             .add_file(&format!("{folder}/{file_name}"), archive);
     }
-}
-
-fn sha256_of(content: &[u8]) -> String {
-    Sha256::digest(content)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// ZIP mit Ersatzprogrammen. Die Notiz macht jede Ausgabe einzigartig.
@@ -282,6 +249,20 @@ fn installed_programs_are_used_and_never_changed() {
 }
 
 #[test]
+fn unchecked_system_programs_are_not_called_up_to_date() {
+    let workbench = Workbench::new();
+    workbench.publish_all("a");
+    workbench.install_on_system(&["yt-dlp", "ffmpeg", "ffprobe", "deno"]);
+    let manager = workbench.start_manager();
+    manager.check_all();
+    for tool in [ToolId::Ffmpeg, ToolId::Deno] {
+        let status = manager.status_of(tool);
+        assert_eq!(status.origin, Some(ToolOrigin::System));
+        assert_eq!(status.update_state, UpdateState::Sufficient);
+    }
+}
+
+#[test]
 fn outdated_system_yt_dlp_is_replaced_by_an_own_copy() {
     let workbench = Workbench::new();
     workbench.publish_all("a");
@@ -387,8 +368,14 @@ fn ffmpeg_is_replaced_at_most_every_thirty_days() {
     workbench.publish_ffmpeg("b");
 
     backdate_installation(&workbench, ToolId::Ffmpeg, 29);
-    workbench.start_manager().check_all();
+    let manager = workbench.start_manager();
+    manager.check_all();
     assert_eq!(updated_tools(&workbench.events), vec![]);
+    // Es gibt eine neuere Ausgabe, „aktuell“ wäre also falsch.
+    assert_eq!(
+        manager.status_of(ToolId::Ffmpeg).update_state,
+        UpdateState::Sufficient
+    );
 
     backdate_installation(&workbench, ToolId::Ffmpeg, 2);
     workbench.start_manager().check_all();

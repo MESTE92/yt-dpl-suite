@@ -11,9 +11,11 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
+
 use crate::events::{AppEvent, EventSink};
 use crate::sync::lock;
-use crate::tools::platform::Platform;
+use crate::tools::platform::{Architecture, OperatingSystem, Platform};
 
 enum Reply {
     Content(Vec<u8>),
@@ -154,4 +156,40 @@ pub fn wait_until(description: &str, condition: impl Fn() -> bool) {
         assert!(Instant::now() < deadline, "Zeit abgelaufen: {description}");
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// Stellt eine yt-dlp-Ausgabe für den eigenen Rechner auf den Testserver.
+pub fn publish_yt_dlp(server: &TestServer, version: &str, wrong_checksum: Option<&str>) {
+    let program = if cfg!(target_os = "macos") {
+        let content = fs::read(fake_tool_path()).unwrap();
+        zip_with(&[("yt-dlp_macos", &content), ("_internal/lib.txt", b"x")])
+    } else {
+        fs::read(fake_tool_path()).unwrap()
+    };
+    let checksum = wrong_checksum.map_or_else(|| sha256_of(&program), str::to_owned);
+    let file_name = match Platform::current().system {
+        OperatingSystem::Windows => "yt-dlp.exe",
+        OperatingSystem::MacOs => "yt-dlp_macos.zip",
+        OperatingSystem::Linux => match Platform::current().architecture {
+            Architecture::X64 => "yt-dlp_linux",
+            Architecture::Arm64 => "yt-dlp_linux_aarch64",
+        },
+    };
+    let folder = format!("/yt-dlp/yt-dlp/releases/download/{version}");
+    server.add_redirect(
+        "/yt-dlp/yt-dlp/releases/latest",
+        &format!("https://github.com/yt-dlp/yt-dlp/releases/tag/{version}"),
+    );
+    server.add_file(
+        &format!("{folder}/SHA2-256SUMS"),
+        format!("{checksum}  {file_name}\n").into_bytes(),
+    );
+    server.add_file(&format!("{folder}/{file_name}"), program);
+}
+
+pub fn sha256_of(content: &[u8]) -> String {
+    Sha256::digest(content)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }

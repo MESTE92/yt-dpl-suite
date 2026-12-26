@@ -114,6 +114,7 @@ export const en = {
       notChecked: "not checked yet",
       checking: "checking…",
       upToDate: "up to date",
+      sufficient: "suitable",
       downloading: "update is loading…",
       waiting: "update follows after the running downloads",
       unreachable: "no connection to check for updates",

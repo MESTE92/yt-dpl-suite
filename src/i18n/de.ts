@@ -117,6 +117,7 @@ export const de: Translation = {
       notChecked: "noch nicht geprüft",
       checking: "prüfe…",
       upToDate: "aktuell",
+      sufficient: "geeignet",
       downloading: "Update wird geladen…",
       waiting: "Update folgt nach den laufenden Downloads",
       unreachable: "keine Verbindung für die Update-Suche",

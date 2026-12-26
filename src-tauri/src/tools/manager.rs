@@ -51,6 +51,8 @@ pub enum UpdateState {
     NotChecked,
     Checking,
     UpToDate,
+    /// Neu genug zum Arbeiten, aber vielleicht nicht die neueste Ausgabe.
+    Sufficient,
     Downloading,
     /// Fertig geladen, wartet aber auf das Ende laufender Downloads.
     Waiting,
@@ -238,12 +240,13 @@ impl ToolManager {
         let Ok(release) = self.find_release(tool) else {
             return set_state(UpdateState::Unreachable);
         };
-        let may_stay = self.installation.record_of(tool).is_some_and(|record| {
-            record.fingerprint == release.fingerprint()
-                || record.age() < tool.minimum_replace_interval()
-        });
-        if may_stay {
-            return set_state(UpdateState::UpToDate);
+        if let Some(record) = self.installation.record_of(tool) {
+            if record.fingerprint == release.fingerprint() {
+                return set_state(UpdateState::UpToDate);
+            }
+            if record.age() < tool.minimum_replace_interval() {
+                return set_state(UpdateState::Sufficient);
+            }
         }
         set_state(UpdateState::Downloading);
         let Ok(prepared) = self.prepare(tool, &release, false) else {
@@ -265,7 +268,12 @@ impl ToolManager {
     /// Nutzt das installierte Programm. Nur ein veraltetes yt-dlp wird ersetzt.
     fn check_system_tool(self: &Arc<Self>, tool: ToolId, system_tool: FoundTool) {
         if !tool.must_be_latest() {
-            return self.use_tool(tool, system_tool, ToolOrigin::System, UpdateState::UpToDate);
+            return self.use_tool(
+                tool,
+                system_tool,
+                ToolOrigin::System,
+                UpdateState::Sufficient,
+            );
         }
         let Ok(release) = self.find_release(tool) else {
             return self.use_tool(

@@ -27,7 +27,11 @@ fn main() {
         return sleep(Duration::from_secs(60));
     }
     let link = arguments.last().cloned().unwrap_or_default();
-    if link.contains("missing-scripts") && !program_path.with_extension("complete").exists() {
+    // Nur die Kopie im Ordner „system“ ist unvollständig, die eigene der App nicht.
+    let is_system_copy = program_path
+        .parent()
+        .is_some_and(|it| it.ends_with("system"));
+    if link.contains("missing-scripts") && is_system_copy {
         eprintln!("WARNING: challenge solver script (deno) were skipped.");
         eprintln!("ERROR: [youtube] x: Requested format is not available");
         exit(1);

@@ -1,6 +1,8 @@
 use super::*;
 use crate::downloader::format::{AudioPreset, VideoPreset};
-use crate::test_support::{RecordingSink, install_fake_tool, wait_until};
+use crate::test_support::{
+    RecordingSink, TestServer, install_fake_tool, publish_yt_dlp, wait_until,
+};
 use crate::tools::installation::ToolInstallation;
 use crate::tools::locate::ToolLocator;
 use crate::tools::platform::Platform;
@@ -26,7 +28,12 @@ impl TestApp {
         Self::start_in(folder)
     }
 
+    /// Port 9 ist nicht erreichbar, die meisten Tests brauchen kein Netz.
     fn start_in(folder: TempDir) -> Self {
+        Self::start_with_server(folder, "http://127.0.0.1:9")
+    }
+
+    fn start_with_server(folder: TempDir, server_url: &str) -> Self {
         let platform = Platform::current();
         let events = Arc::new(RecordingSink::default());
         let sink = Arc::clone(&events) as Arc<dyn EventSink>;
@@ -39,8 +46,7 @@ impl TestApp {
         );
         let tools = Arc::new(ToolManager::new(
             locator,
-            // Nicht erreichbar, die Tests brauchen kein Internet.
-            ReleaseSource::for_local_tests("http://127.0.0.1:9", platform),
+            ReleaseSource::for_local_tests(server_url, platform),
             ToolInstallation::open(folder.path().join("bin"), platform),
             platform,
             Arc::clone(&sink),
@@ -278,6 +284,29 @@ fn failed_download_can_be_repeated() {
     app.manager.restart(&id).unwrap();
     wait_until("Fertigstellung", || {
         file_names(&app.downloads()) == ["Lied.mp3"]
+    });
+}
+
+#[test]
+fn incomplete_yt_dlp_is_replaced_and_the_download_repeated() {
+    let folder = tempfile::tempdir().unwrap();
+    for program in ["yt-dlp", "ffmpeg", "ffprobe", "deno"] {
+        install_fake_tool(&folder.path().join("system"), program);
+    }
+    let server = TestServer::start([]);
+    publish_yt_dlp(&server, "2026.12.12", None);
+    let app = TestApp::start_with_server(folder, &server.url(""));
+    app.enqueue("missing-scripts", "Trotzdem da");
+    wait_until("Fertig", || app.manager.snapshot().completed.len() == 1);
+    assert_eq!(file_names(&app.downloads()), ["Trotzdem da.mp3"]);
+}
+
+#[test]
+fn incomplete_yt_dlp_without_internet_ends_as_failed() {
+    let app = TestApp::start();
+    let id = app.enqueue("missing-scripts", "Nicht da");
+    wait_until("Fehler", || {
+        app.status_of(&id) == Some(DownloadStatus::Failed)
     });
 }
 

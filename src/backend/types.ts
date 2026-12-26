@@ -85,7 +85,14 @@ export interface ToolStatus {
   origin: "managed" | "system" | null;
   percent: number | null;
   updateState:
-    "notChecked" | "checking" | "upToDate" | "downloading" | "waiting" | "unreachable" | "failed";
+    | "notChecked"
+    | "checking"
+    | "upToDate"
+    | "sufficient"
+    | "downloading"
+    | "waiting"
+    | "unreachable"
+    | "failed";
   failure: "noConnection" | "installFailed" | null;
 }
 
