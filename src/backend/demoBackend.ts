@@ -1,3 +1,4 @@
+import { applyProgress } from "../app/libraryState";
 import type {
   AppSnapshot,
   Backend,
@@ -7,6 +8,7 @@ import type {
   QueueEntry,
   Settings,
   ToolStatus,
+  VideoInfo,
 } from "./types";
 
 export interface DemoOptions {
@@ -75,16 +77,18 @@ export class DemoBackend implements Backend {
   }
 
   async subscribe(handlers: BackendEventHandlers) {
+    clearInterval(this.timer);
     this.handlers = handlers;
-    this.timer = setInterval(() => this.advanceDownloads(), TICK_MILLISECONDS);
+    const timer = setInterval(() => this.advanceDownloads(), TICK_MILLISECONDS);
+    this.timer = timer;
     return () => {
-      clearInterval(this.timer);
-      this.handlers = null;
+      clearInterval(timer);
+      if (this.handlers === handlers) this.handlers = null;
     };
   }
 
   /** Der Text im Link bestimmt, welcher Fehler gezeigt wird. */
-  async fetchVideoInfo(link: string) {
+  async fetchVideoInfo(link: string): Promise<VideoInfo> {
     this.calls.push(`fetchVideoInfo ${link}`);
     await this.wait();
     if (!/^https?:\/\/\S+\.\S+/.test(link)) throw "invalidLink";
@@ -179,7 +183,7 @@ export class DemoBackend implements Backend {
     this.settings = settings;
   }
 
-  async chooseDownloadFolder() {
+  async chooseDownloadFolder(): Promise<string | null> {
     this.calls.push("chooseDownloadFolder");
     return `${HOME_FOLDER}/Movies`;
   }
@@ -247,8 +251,9 @@ export class DemoBackend implements Backend {
     for (const entry of this.library.queue.filter(({ status }) => status === "downloading")) {
       const percent = Math.min(100, entry.percent + step);
       if (percent < 100) {
-        entry.percent = percent;
-        this.handlers?.onDownloadProgressed({ id: entry.id, percent, isFinishing: percent > 95 });
+        const progress = { id: entry.id, percent, isFinishing: percent > 95 };
+        this.library = applyProgress(this.library, progress);
+        this.handlers?.onDownloadProgressed(progress);
       } else {
         this.finishDownload(entry);
       }

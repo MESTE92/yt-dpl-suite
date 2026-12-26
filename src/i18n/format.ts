@@ -25,7 +25,8 @@ export function formatDuration(totalSeconds: number): string {
 export function formatFileSize(bytes: number, language: Language): string {
   let value = bytes;
   let unitIndex = 0;
-  while (value >= BYTES_PER_UNIT && unitIndex < SIZE_UNITS.length - 1) {
+  // Gerundet wird mitgedacht, sonst stünde dort „1000 KB“ statt „1 MB“.
+  while (Math.round(value) >= BYTES_PER_UNIT && unitIndex < SIZE_UNITS.length - 1) {
     value /= BYTES_PER_UNIT;
     unitIndex += 1;
   }

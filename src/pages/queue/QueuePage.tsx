@@ -13,13 +13,13 @@ interface QueuePageProps extends QueueActions {
 /** Alle Downloads, die noch nicht fertig sind. */
 export function QueuePage({ queue, onPauseAll, onResumeAll, ...actions }: QueuePageProps) {
   const text = useTranslation();
-  const canResumeAll =
-    !hasActiveDownloads(queue) && queue.some(({ status }) => status === "paused");
+  const canPauseAll = hasActiveDownloads(queue);
+  const canResumeAll = !canPauseAll && queue.some(({ status }) => status === "paused");
   return (
     <div className="page">
       <div className="page__header">
         <h1 tabIndex={-1}>{text.navigation.queue}</h1>
-        {queue.length > 0 && (
+        {(canPauseAll || canResumeAll) && (
           <Button onClick={canResumeAll ? onResumeAll : onPauseAll} className="page__action">
             {canResumeAll ? text.queue.resumeAll : text.queue.pauseAll}
           </Button>

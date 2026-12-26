@@ -28,8 +28,8 @@ export function TitleBar({ language, onLanguageChange }: TitleBarProps) {
         selected={language}
         onSelect={onLanguageChange}
         options={[
-          { value: "en", label: "EN", accessibleLabel: "English" },
-          { value: "de", label: "DE", accessibleLabel: "Deutsch" },
+          { value: "en", label: "EN", accessibleLabel: "EN – English" },
+          { value: "de", label: "DE", accessibleLabel: "DE – Deutsch" },
         ]}
       />
       <div className="title-bar__window-buttons">
