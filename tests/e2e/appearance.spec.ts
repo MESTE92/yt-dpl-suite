@@ -57,6 +57,12 @@ test("die Systemeinstellung für weniger Bewegung wird beachtet", async ({ page 
   expect(await countAnimations(page)).toBe(0);
   await page.getByRole("button", { name: /^Queue/ }).click();
   expect(await countAnimations(page)).toBe(0);
+  // Ein stehen gebliebener Lichtreflex sähe wie ein Fehler aus.
+  const shine = await page
+    .locator(".progress-bar__fill")
+    .first()
+    .evaluate((bar) => getComputedStyle(bar, "::after").display);
+  expect(shine).toBe("none");
 });
 
 test("die Schriftgröße skaliert die ganze Oberfläche", async ({ page }) => {

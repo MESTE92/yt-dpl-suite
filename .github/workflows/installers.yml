@@ -1,0 +1,66 @@
+name: Installer
+
+# Baut nur Dateien zum Herunterladen, veröffentlicht aber kein Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS Apple Silicon, system: macos-latest, target: aarch64-apple-darwin, bundles: "app,dmg" }
+          - { name: macOS Intel, system: macos-15-intel, target: x86_64-apple-darwin, bundles: "app,dmg" }
+          - { name: Windows, system: windows-latest, target: x86_64-pc-windows-msvc, bundles: nsis }
+          - { name: Linux, system: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: "appimage,deb" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Systempakete für Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils xvfb imagemagick
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
+        with:
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          uploadWorkflowArtifacts: true
+
+      - name: Fertige App starten und fotografieren
+        run: bash scripts/smoke-test.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: smoke-test-${{ matrix.target }}
+          path: smoke-test
+          if-no-files-found: ignore
+
+      # Lädt die echten Programme und ein frei lizenziertes Video in allen Formaten.
+      - name: Echter Download
+        working-directory: src-tauri
+        env:
+          TEST_VIDEO_LINK: https://media.w3.org/2010/05/sintel/trailer.mp4
+        run: cargo test --target ${{ matrix.target }} real_world -- --ignored --nocapture

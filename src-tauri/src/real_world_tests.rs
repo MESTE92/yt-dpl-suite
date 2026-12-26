@@ -1,5 +1,6 @@
 //! Probe mit echten Programmen und echtem Video. Braucht Internet und dauert länger.
 //! Start: `cargo test real_world -- --ignored --nocapture`
+//! `TEST_VIDEO_LINK` ersetzt YouTube, das Anfragen aus Rechenzentren oft sperrt.
 
 use std::process::Command;
 use std::sync::Arc;
@@ -49,13 +50,16 @@ fn real_world_empty_computer_downloads_video_and_audio() {
     }
     let toolbox = tools.wait_for_toolbox().unwrap();
 
-    let link = VideoLink::parse(SHORT_VIDEO).unwrap();
+    let other_link = std::env::var("TEST_VIDEO_LINK").ok();
+    let link = VideoLink::parse(other_link.as_deref().unwrap_or(SHORT_VIDEO)).unwrap();
     let info = fetch_video_info(&supervisor, &toolbox, &[], &link).unwrap();
     println!("{:>6.1?} {info:?}", started_at.elapsed());
-    assert_eq!(info.title, "Me at the zoo");
-    let missing = VideoLink::parse(MISSING_VIDEO).unwrap();
-    let failure = fetch_video_info(&supervisor, &toolbox, &[], &missing).unwrap_err();
-    assert_eq!(failure.reason, FailureReason::VideoUnavailable);
+    if other_link.is_none() {
+        assert_eq!(info.title, "Me at the zoo");
+        let missing = VideoLink::parse(MISSING_VIDEO).unwrap();
+        let failure = fetch_video_info(&supervisor, &toolbox, &[], &missing).unwrap_err();
+        assert_eq!(failure.reason, FailureReason::VideoUnavailable);
+    }
 
     let downloads = folder.path().join("Downloads äöü 100% $HOME");
     let manager = Arc::new(DownloadManager::open(

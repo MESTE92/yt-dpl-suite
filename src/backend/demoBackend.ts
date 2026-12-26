@@ -15,6 +15,7 @@ export interface DemoOptions {
   settings?: Partial<Settings>;
   library?: LibrarySnapshot;
   tools?: ToolStatus[];
+  videoInfo?: Partial<VideoInfo>;
   /** Prozent pro Schritt. Bei 0 stehen alle Balken still. */
   progressPerTick?: number;
   responseDelay?: number;
@@ -101,6 +102,7 @@ export class DemoBackend implements Backend {
       durationSeconds: 7457,
       thumbnailUrl: null,
       suggestedFileName: "Lofi Coding Session — Two Hours of Calm",
+      ...this.options.videoInfo,
     };
   }
 

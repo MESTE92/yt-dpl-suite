@@ -74,6 +74,7 @@ fn base_arguments(toolbox: &Toolbox) -> Vec<OsString> {
 }
 
 /// Format-Optionen pro Preset. H.264 und AAC werden bei gleicher Auflösung bevorzugt.
+/// Passt keine Höhe, wird die kleinste Fassung geladen. `?` erlaubt unbekannte Höhen.
 fn format_arguments(format: DownloadFormat) -> &'static [&'static str] {
     macro_rules! video_arguments {
         ($selector:literal) => {
@@ -92,10 +93,10 @@ fn format_arguments(format: DownloadFormat) -> &'static [&'static str] {
     match format {
         DownloadFormat::Video(VideoPreset::Best) => video_arguments!("bv*+ba/b"),
         DownloadFormat::Video(VideoPreset::FullHd) => {
-            video_arguments!("bv*[height<=1080]+ba/b[height<=1080]")
+            video_arguments!("bv*[height<=?1080]+ba/b[height<=?1080]/wv*+ba/w")
         }
         DownloadFormat::Video(VideoPreset::Hd) => {
-            video_arguments!("bv*[height<=720]+ba/b[height<=720]")
+            video_arguments!("bv*[height<=?720]+ba/b[height<=?720]/wv*+ba/w")
         }
         DownloadFormat::Audio(AudioPreset::Mp3) => &["--extract-audio", "--audio-format", "mp3"],
         DownloadFormat::Audio(AudioPreset::Opus) => &["--extract-audio", "--audio-format", "opus"],
@@ -169,13 +170,13 @@ mod tests {
         assert!(has_option(
             &full_hd,
             "--format",
-            "bv*[height<=1080]+ba/b[height<=1080]"
+            "bv*[height<=?1080]+ba/b[height<=?1080]/wv*+ba/w"
         ));
         let hd = arguments_for(DownloadFormat::Video(VideoPreset::Hd));
         assert!(has_option(
             &hd,
             "--format",
-            "bv*[height<=720]+ba/b[height<=720]"
+            "bv*[height<=?720]+ba/b[height<=?720]/wv*+ba/w"
         ));
         assert!(has_option(&hd, "--merge-output-format", "mp4"));
         for (preset, name) in [

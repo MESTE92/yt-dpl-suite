@@ -64,10 +64,16 @@
     animation: none !important;
     transition: none !important;
   }
+  .progress-bar[data-state] .progress-bar__fill::after {
+    display: none;
+  }
 }
 [data-motion="reduced"] *,
 [data-motion="reduced"] *::before,
 [data-motion="reduced"] *::after {
   animation: none !important;
   transition: none !important;
+}
+[data-motion="reduced"] .progress-bar__fill::after {
+  display: none;
 }
